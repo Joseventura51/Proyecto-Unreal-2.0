@@ -154,6 +154,19 @@ button,select{font:inherit}.app{position:relative;width:100%;height:100%}
 #towerPage .towerStage{position:absolute;inset:64px 0 0;background:#e8f1f6;overflow:hidden}
 #towerCanvas{width:100%;height:100%;display:block;touch-action:none}
 #towerStatus{position:absolute;top:18px;left:20px;right:20px;text-align:center;font-size:13px;color:#27516c;pointer-events:none}
+
+/* Favoritos locales de destinos */
+.favoritesPanel{margin-top:11px;padding:10px;border:1px solid #dce7ef;border-radius:12px;background:#f8fbfd}
+.favoritesHeading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.favoritesHeading b{display:block;font-size:12px;color:#173f55}
+.favoritesHeading span{display:block;margin-top:3px;font-size:10px;color:#71808c}
+.favoriteSave{flex:0 0 auto;border:1px solid #c9dce9;border-radius:9px;background:#fff;color:#0b5689;padding:8px 9px;font-size:10px;font-weight:750}
+.favoritesList{display:grid;gap:6px;margin-top:9px}
+.favoritesEmpty{padding:8px 2px;color:#7b8790;font-size:10px}
+.favoriteItem{display:flex;gap:6px;align-items:center}
+.favoriteOpen{flex:1;min-width:0;text-align:left;border:1px solid #dce7ef;border-radius:9px;background:#fff;color:#174b6b;padding:9px 10px;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favoriteRemove{width:34px;height:34px;border:1px solid #ead8d8;border-radius:9px;background:#fff;color:#a33b3b;font-size:19px}
+
 </style>
 <script>
 window.SenatiAndroid = {
@@ -239,6 +252,15 @@ window.SenatiAndroid = {
           <select class="picker" id="dest"></select>
           <button class="btnPrimary btnAccent" id="route">Ir</button>
         </div>
+        <section id="favoritesPanel" class="favoritesPanel" aria-label="Mis destinos favoritos">
+          <div class="favoritesHeading">
+            <div><b>★ Mis favoritos</b><span>Guarda los ambientes que visitas con frecuencia.</span></div>
+            <button type="button" id="saveFavorite" class="favoriteSave">☆ Guardar destino</button>
+          </div>
+          <div id="favoritesList" class="favoritesList">
+            <div class="favoritesEmpty">Todavía no tienes destinos guardados.</div>
+          </div>
+        </section>
         <div class="mapActions">
           <button class="btnSecondary" id="sim">Simular ubicación</button>
           <button class="recenter" id="recenter">⌖</button>
@@ -2444,5 +2466,64 @@ addQgis2webLayers();
 updateDiagnostic();
 })();
 </script>
+
+<script id="senatiFavoritesFeature">
+(()=>{'use strict';
+  const KEY='senati-map-favorites-v1';
+  const select=document.getElementById('dest');
+  const save=document.getElementById('saveFavorite');
+  const list=document.getElementById('favoritesList');
+  if(!select||!save||!list)return;
+  const read=()=>{
+    try{
+      const value=JSON.parse(localStorage.getItem(KEY)||'[]');
+      return Array.isArray(value)?value.filter(x=>typeof x==='string').slice(0,8):[];
+    }catch(_){return []}
+  };
+  let favorites=read();
+  const persist=()=>{
+    try{localStorage.setItem(KEY,JSON.stringify(favorites));return true}
+    catch(_){return false}
+  };
+  const render=()=>{
+    list.replaceChildren();
+    if(!favorites.length){
+      const empty=document.createElement('div');
+      empty.className='favoritesEmpty';
+      empty.textContent='Todavía no tienes destinos guardados.';
+      list.appendChild(empty);return;
+    }
+    favorites.forEach(name=>{
+      const item=document.createElement('div');item.className='favoriteItem';
+      const open=document.createElement('button');open.type='button';open.className='favoriteOpen';
+      open.textContent='☆ '+name;open.title='Seleccionar '+name;
+      open.addEventListener('click',()=>{
+        const option=[...select.options].find(o=>o.value===name);
+        if(!option){save.textContent='Destino no disponible';return}
+        select.value=name;
+        document.getElementById('route')?.click();
+      });
+      const remove=document.createElement('button');remove.type='button';remove.className='favoriteRemove';
+      remove.textContent='×';remove.setAttribute('aria-label','Quitar '+name+' de favoritos');
+      remove.addEventListener('click',()=>{
+        favorites=favorites.filter(x=>x!==name);persist();render();
+      });
+      item.append(open,remove);list.appendChild(item);
+    });
+  };
+  save.addEventListener('click',()=>{
+    const name=select.value;
+    if(!name){save.textContent='Elige un destino';return}
+    if(favorites.includes(name)){save.textContent='Ya está guardado';return}
+    if(favorites.length>=8){save.textContent='Máximo 8 favoritos';return}
+    favorites.push(name);
+    const ok=persist();render();
+    save.textContent=ok?'★ Guardado':'No se pudo guardar';
+    window.setTimeout(()=>{save.textContent='☆ Guardar destino'},1800);
+  });
+  render();
+})();
+</script>
+
 </body>
 </html>
